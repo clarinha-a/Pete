@@ -56,7 +56,14 @@ function Layout() {
                 <Route path="/loja" element={<Loja />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/carrinho" element={<Carrinho />} />
-                <Route path="/minha-conta" element={<MinhaConta />} />
+                <Route
+                    path="/minha-conta"
+                    element={
+                        <MinhaConta
+                            onAbrirAgendamento={() => setAgendamentoAberto(true)}
+                        />
+                    }
+                />
             </Routes>
 
             <Footer />

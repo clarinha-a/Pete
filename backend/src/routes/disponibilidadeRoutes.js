@@ -13,6 +13,11 @@ router.post(
 );
 
 router.get(
+    '/profissional/:id_profissional/horarios',
+    disponibilidadeController.horariosDisponiveis
+);
+
+router.get(
     '/profissional/:id_profissional',
     disponibilidadeController.listarPorProfissional
 );

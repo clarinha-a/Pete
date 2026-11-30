@@ -1,4 +1,3 @@
-
 const express = require('express');
 const router = express.Router();
 
@@ -13,6 +12,8 @@ router.post(
 );
 
 router.get('/', produtoController.listar);
+
+router.get('/mais-vendidos', produtoController.listarMaisVendidos);
 
 router.get('/:id', validarId, produtoController.buscar);
 

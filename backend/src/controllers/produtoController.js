@@ -67,6 +67,22 @@ const produtoController = {
         }
     },
 
+    // Listar os produtos mais vendidos
+    async listarMaisVendidos(req, res) {
+        try {
+            const produtos = await Produto.listarMaisVendidos();
+
+            return res.status(200).json(produtos);
+
+        } catch (erro) {
+            console.error(erro);
+
+            return res.status(500).json({
+                mensagem: 'Erro ao listar os produtos mais vendidos.'
+            });
+        }
+    },
+
     // Buscar produto por ID
     async buscar(req, res) {
         try {

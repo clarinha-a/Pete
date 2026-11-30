@@ -20,9 +20,12 @@ import {
     listarMeusPets,
     listarMeusAgendamentos,
     listarMinhasCompras,
+    cadastrarMeuPet,
+     excluirMeuPet,
+    cancelarAgendamento,
 } from '../services/api';
 
-function MinhaConta() {
+function MinhaConta({ onAbrirAgendamento }) {
     const [perfil, setPerfil] = useState(null);
     const [pets, setPets] = useState([]);
     const [agendamentos, setAgendamentos] = useState([]);
@@ -30,6 +33,21 @@ function MinhaConta() {
     const [carregando, setCarregando] = useState(true);
     const [erro, setErro] = useState('');
     const [abaAtiva, setAbaAtiva] = useState('visao-geral');
+    const [formularioAberto, setFormularioAberto] = useState(false);
+    const [salvandoPet, setSalvandoPet] = useState(false);
+    const [erroPet, setErroPet] = useState('');
+    const [cancelandoId, setCancelandoId] = useState(null);
+    const [mensagemAgendamento, setMensagemAgendamento] = useState('');
+
+    const [novoPet, setNovoPet] = useState({
+        nome: '',
+        idade: '',
+        raca: '',
+        imagem: '',
+    });
+
+    const [excluindoPetId, setExcluindoPetId] = useState(null);
+    const [mensagemPet, setMensagemPet] = useState('');
 
     useEffect(() => {
         async function carregarDados() {
@@ -60,6 +78,108 @@ function MinhaConta() {
         localStorage.removeItem('token');
         window.location.href = '/login';
     }
+
+    async function salvarPet(event) {
+        event.preventDefault();
+        setErroPet('');
+
+        if (
+            !novoPet.nome.trim() ||
+            novoPet.idade === '' ||
+            !novoPet.raca.trim()
+        ) {
+            setErroPet('Preencha o nome, a idade e a raça do pet.');
+            return;
+        }
+
+        setSalvandoPet(true);
+
+        try {
+            const resultado = await cadastrarMeuPet({
+                nome: novoPet.nome.trim(),
+                idade: Number(novoPet.idade),
+                raca: novoPet.raca.trim(),
+                imagem: novoPet.imagem.trim() || null,
+            });
+
+            setPets((petsAtuais) => [...petsAtuais, resultado.pet]);
+
+            setNovoPet({
+                nome: '',
+                idade: '',
+                raca: '',
+                imagem: '',
+            });
+
+            setFormularioAberto(false);
+            setErroPet('');
+        } catch (error) {
+            setErroPet(error.message);
+        } finally {
+            setSalvandoPet(false);
+        }
+    }
+
+    async function excluirPet(id) {
+    const pet = pets.find((item) => item.id === id);
+
+    const confirmar = window.confirm(
+        `Tem certeza de que deseja excluir o pet ${pet?.nome}?`
+    );
+
+    if (!confirmar) return;
+
+    setExcluindoPetId(id);
+    setMensagemPet('');
+
+    try {
+        const resultado = await excluirMeuPet(id);
+
+        setPets((atuais) =>
+            atuais.filter((pet) => pet.id !== id)
+        );
+
+        setMensagemPet(
+            resultado.mensagem || 'Pet excluído com sucesso!'
+        );
+    } catch (error) {
+        setMensagemPet(error.message);
+    } finally {
+        setExcluindoPetId(null);
+    }
+}
+
+    async function cancelar(id) {
+        const confirmar = window.confirm(
+            'Tem certeza de que deseja cancelar este agendamento?'
+        );
+
+        if (!confirmar) return;
+
+        setCancelandoId(id);
+        setMensagemAgendamento('');
+
+        try {
+            const resultado = await cancelarAgendamento(id);
+
+            setAgendamentos((atuais) =>
+                atuais.map((agendamento) =>
+                    agendamento.id === id
+                        ? { ...agendamento, status: 'Cancelado' }
+                        : agendamento
+                )
+            );
+
+            setMensagemAgendamento(
+                resultado.mensagem || 'Agendamento cancelado com sucesso!'
+            );
+        } catch (error) {
+            setMensagemAgendamento(error.message);
+        } finally {
+            setCancelandoId(null);
+        }
+    }
+
 
     const itensMenu = [
         { id: 'visao-geral', nome: 'Visão geral', icone: UserRound },
@@ -156,11 +276,10 @@ function MinhaConta() {
                                     <button
                                         key={item.id}
                                         onClick={() => setAbaAtiva(item.id)}
-                                        className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${
-                                            abaAtiva === item.id
-                                                ? 'bg-terracota-claro text-marrom-principal'
-                                                : 'text-marrom-suave hover:bg-areia'
-                                        }`}
+                                        className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${abaAtiva === item.id
+                                            ? 'bg-terracota-claro text-marrom-principal'
+                                            : 'text-marrom-suave hover:bg-areia'
+                                            }`}
                                     >
                                         <Icone size={19} />
                                         {item.nome}
@@ -213,13 +332,14 @@ function MinhaConta() {
                                                     </p>
                                                 </div>
 
-                                                <Link
-                                                    to="/#servicos"
+                                                <button
+                                                    type="button"
+                                                    onClick={onAbrirAgendamento}
                                                     className="inline-flex items-center justify-center gap-2 bg-terracota hover:bg-terracota-hover text-creme px-5 py-3 rounded-full text-sm font-semibold transition-colors"
                                                 >
                                                     Agendar serviço
                                                     <ArrowRight size={17} />
-                                                </Link>
+                                                </button>
                                             </div>
                                         )}
                                     </div>
@@ -346,8 +466,112 @@ function MinhaConta() {
 
                         {abaAtiva === 'pets' && (
                             <section>
-                                <h2 className="text-2xl font-bold mb-5">Meus pets</h2>
+                                <div className="flex items-center justify-between mb-6">
+                                    <h2>Meus pets</h2> <button
+                                        onClick={() => {
+                                            setFormularioAberto(true);
+                                            setErroPet('');
+                                        }}
+                                        className="flex items-center gap-2 bg-terracota text-white px-5 py-3 rounded-lg hover:bg-terracota-hover transition"
+                                    >
+                                        <Plus size={18} />
+                                        Adicionar pet
+                                    </button>
+                                </div>
+                                {formularioAberto && (
+                                    <form
+                                        onSubmit={salvarPet}
+                                        className="bg-creme border border-bege rounded-2xl p-6 mb-6"
+                                    >
+                                        <h3 className="text-xl font-semibold text-marrom-escuro mb-5">
+                                            Cadastrar novo pet
+                                        </h3>
 
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div>
+                                                <label className="block text-sm font-medium text-marrom-escuro mb-2">
+                                                    Nome do pet *
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={novoPet.nome}
+                                                    onChange={(e) => setNovoPet({ ...novoPet, nome: e.target.value })}
+                                                    placeholder="Ex.: Mel"
+                                                    className="w-full border border-bege rounded-lg px-4 py-3 outline-none focus:border-terracota"
+                                                    required
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-sm font-medium text-marrom-escuro mb-2">
+                                                    Idade *
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    step="1"
+                                                    value={novoPet.idade}
+                                                    onChange={(e) => setNovoPet({ ...novoPet, idade: e.target.value })}
+                                                    placeholder="Idade em anos"
+                                                    className="w-full border border-bege rounded-lg px-4 py-3 outline-none focus:border-terracota"
+                                                    required
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-sm font-medium text-marrom-escuro mb-2">
+                                                    Raça *
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={novoPet.raca}
+                                                    onChange={(e) => setNovoPet({ ...novoPet, raca: e.target.value })}
+                                                    placeholder="Ex.: Golden Retriever"
+                                                    className="w-full border border-bege rounded-lg px-4 py-3 outline-none focus:border-terracota"
+                                                    required
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-sm font-medium text-marrom-escuro mb-2">
+                                                    URL da imagem (opcional)
+                                                </label>
+                                                <input
+                                                    type="url"
+                                                    value={novoPet.imagem}
+                                                    onChange={(e) => setNovoPet({ ...novoPet, imagem: e.target.value })}
+                                                    placeholder="https://..."
+                                                    className="w-full border border-bege rounded-lg px-4 py-3 outline-none focus:border-terracota"
+                                                />
+                                            </div>
+                                        </div>
+
+                                        {erroPet && (
+                                            <p className="text-red-600 text-sm mt-4">{erroPet}</p>
+                                        )}
+
+                                        <div className="flex justify-end gap-3 mt-6">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setFormularioAberto(false);
+                                                    setErroPet('');
+                                                }}
+                                                className="px-5 py-3 rounded-lg text-marrom-principal hover:bg-terracota-claro transition"
+                                            >
+                                                Cancelar
+                                            </button>
+
+                                            <button
+                                                type="submit"
+                                                disabled={salvandoPet}
+                                                className="px-5 py-3 rounded-lg bg-terracota text-white hover:bg-terracota-hover transition disabled:opacity-50"
+                                            >
+                                                {salvandoPet ? 'Salvando...' : 'Salvar pet'}
+                                            </button>
+                                        </div>
+                                    </form>
+                                )}
                                 {pets.length === 0 ? (
                                     <div className="bg-creme border border-bege rounded-2xl p-10 text-center">
                                         <PawPrint size={36} className="text-terracota mx-auto mb-4" />
@@ -373,28 +597,161 @@ function MinhaConta() {
 
                         {abaAtiva === 'agendamentos' && (
                             <section>
-                                <h2 className="text-2xl font-bold mb-5">Meus agendamentos</h2>
-
-                                <div className="bg-creme border border-bege rounded-2xl p-8">
-                                    {agendamentos.length === 0 ? (
-                                        <p className="text-marrom-suave text-center">
-                                            Você ainda não possui agendamentos.
+                                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+                                    <div>
+                                        <h2 className="text-2xl font-bold text-marrom-escuro">
+                                            Meus agendamentos
+                                        </h2>
+                                        <p className="text-sm text-marrom-suave mt-1">
+                                            Acompanhe os horários marcados para seus pets.
                                         </p>
-                                    ) : (
-                                        agendamentos.map((agendamento) => (
-                                            <div key={agendamento.id} className="border-b border-bege py-4">
-                                                <p className="font-semibold">
-                                                    {formatarData(agendamento.data_hora)}
-                                                </p>
-                                                <p className="text-sm text-marrom-suave">
-                                                    Status: {agendamento.status}
-                                                </p>
-                                            </div>
-                                        ))
-                                    )}
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        onClick={onAbrirAgendamento}
+                                        className="bg-terracota hover:bg-terracota-hover text-white px-5 py-3 rounded-full text-sm font-semibold transition"
+                                    >
+                                        Novo agendamento
+                                    </button>
                                 </div>
+
+                                {mensagemAgendamento && (
+                                    <p className="mb-4 text-sm text-marrom-principal">
+                                        {mensagemAgendamento}
+                                    </p>
+                                )}
+
+                                {agendamentos.length === 0 ? (
+                                    <div className="bg-creme border border-bege rounded-2xl p-10 text-center">
+                                        <CalendarDays size={36} className="text-terracota mx-auto mb-4" />
+                                        <h3 className="font-bold text-marrom-escuro mb-2">
+                                            Você ainda não possui agendamentos
+                                        </h3>
+                                        <p className="text-sm text-marrom-suave">
+                                            Quando marcar um serviço, ele aparecerá aqui.
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <div className="space-y-4">
+                                        {agendamentos.map((agendamento) => {
+                                            const podeCancelar = ['Pendente', 'Confirmado'].includes(
+                                                agendamento.status
+                                            );
+
+                                            return (
+                                                <article
+                                                    key={agendamento.id}
+                                                    className="bg-creme border border-bege rounded-2xl p-6"
+                                                >
+                                                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-5">
+                                                        <div className="flex items-center gap-3">
+                                                            {agendamento.pet_imagem ? (
+                                                                <img
+                                                                    src={agendamento.pet_imagem}
+                                                                    alt={agendamento.pet_nome}
+                                                                    className="w-14 h-14 rounded-full object-cover"
+                                                                />
+                                                            ) : (
+                                                                <div className="w-14 h-14 rounded-full bg-terracota-claro flex items-center justify-center">
+                                                                    <PawPrint className="text-terracota" size={25} />
+                                                                </div>
+                                                            )}
+
+                                                            <div>
+                                                                <h3 className="font-bold text-lg text-marrom-escuro">
+                                                                    {agendamento.pet_nome || 'Pet'}
+                                                                </h3>
+                                                                <p className="text-sm text-marrom-suave">
+                                                                    {agendamento.pet_raca || 'Raça não informada'}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+
+                                                        <span className={`w-fit px-3 py-1 rounded-full text-xs font-semibold ${agendamento.status === 'Cancelado'
+                                                                ? 'bg-red-100 text-red-700'
+                                                                : agendamento.status === 'Concluído'
+                                                                    ? 'bg-green-100 text-green-700'
+                                                                    : 'bg-terracota-claro text-marrom-principal'
+                                                            }`}>
+                                                            {agendamento.status}
+                                                        </span>
+                                                    </div>
+
+                                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                                                        <div className="flex items-center gap-3">
+                                                            <PawPrint size={18} className="text-terracota" />
+                                                            <div>
+                                                                <p className="text-marrom-suave">Serviço</p>
+                                                                <p className="font-semibold text-marrom-escuro">
+                                                                    {agendamento.servico_nome || 'Não informado'}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+
+                                                        <div className="flex items-center gap-3">
+                                                            <UserRound size={18} className="text-terracota" />
+                                                            <div>
+                                                                <p className="text-marrom-suave">Profissional</p>
+                                                                <p className="font-semibold text-marrom-escuro">
+                                                                    {agendamento.profissional_nome || 'Não informado'}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+
+                                                        <div className="flex items-center gap-3">
+                                                            <CalendarDays size={18} className="text-terracota" />
+                                                            <div>
+                                                                <p className="text-marrom-suave">Data</p>
+                                                                <p className="font-semibold text-marrom-escuro">
+                                                                    {formatarData(agendamento.data_hora)}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+
+                                                        <div className="flex items-center gap-3">
+                                                            <Clock size={18} className="text-terracota" />
+                                                            <div>
+                                                                <p className="text-marrom-suave">Horário</p>
+                                                                <p className="font-semibold text-marrom-escuro">
+                                                                    {new Date(agendamento.data_hora).toLocaleTimeString('pt-BR', {
+                                                                        hour: '2-digit',
+                                                                        minute: '2-digit',
+                                                                    })}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t border-bege mt-5 pt-4">
+                                                        <p className="font-bold text-marrom-principal">
+                                                            {Number(agendamento.servico_valor || 0).toLocaleString('pt-BR', {
+                                                                style: 'currency',
+                                                                currency: 'BRL',
+                                                            })}
+                                                        </p>
+
+                                                        {podeCancelar && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => cancelar(agendamento.id)}
+                                                                disabled={cancelandoId === agendamento.id}
+                                                                className="text-sm font-semibold text-terracota hover:text-terracota-hover disabled:opacity-50"
+                                                            >
+                                                                {cancelandoId === agendamento.id
+                                                                    ? 'Cancelando...'
+                                                                    : 'Cancelar agendamento'}
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </article>
+                                            );
+                                        })}
+                                    </div>
+                                )}
                             </section>
                         )}
+
 
                         {abaAtiva === 'pedidos' && (
                             <section>

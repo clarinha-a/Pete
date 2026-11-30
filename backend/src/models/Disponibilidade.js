@@ -63,7 +63,55 @@ const Disponibilidade = {
         );
 
         return resultado.rows[0];
+    },
+
+
+    // Consultar horários livres em uma data específica
+    async horariosDisponiveis(id_profissional, data) {
+        const resultado = await pool.query(
+            `WITH horarios AS (
+                SELECT serie.inicio
+                FROM disponibilidade_profissional d
+
+                CROSS JOIN LATERAL generate_series(
+                    $2::date + d.hora_inicio,
+                    $2::date + d.hora_fim - INTERVAL '1 hour',
+                    INTERVAL '1 hour'
+                ) AS serie(inicio)
+
+                WHERE d.id_profissional = $1
+                  AND d.dia_semana = EXTRACT(DOW FROM $2::date)::integer
+            )
+
+            SELECT TO_CHAR(h.inicio, 'HH24:MI') AS horario
+            FROM horarios h
+
+            WHERE h.inicio > CURRENT_TIMESTAMP::timestamp
+
+            AND NOT EXISTS (
+                SELECT 1
+                FROM bloqueio_profissional b
+                WHERE b.id_profissional = $1
+                  AND b.data_inicio < h.inicio + INTERVAL '1 hour'
+                  AND b.data_fim > h.inicio
+            )
+
+            AND NOT EXISTS (
+                SELECT 1
+                FROM agendamento a
+                WHERE a.id_profissional = $1
+                  AND a.status IN ('Pendente', 'Confirmado')
+                  AND a.data_hora < h.inicio + INTERVAL '1 hour'
+                  AND a.data_hora + INTERVAL '1 hour' > h.inicio
+            )
+
+            ORDER BY h.inicio`,
+            [id_profissional, data]
+        );
+
+        return resultado.rows;
     }
+
 };
 
 module.exports = Disponibilidade;

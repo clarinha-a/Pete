@@ -26,6 +26,8 @@ router.put(
     agendamentoController.atualizar
 );
 
+router.patch('/:id/cancelar', validarId, agendamentoController.cancelar);
+
 router.delete('/:id', validarId, agendamentoController.excluir);
 
 module.exports = router;

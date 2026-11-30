@@ -25,6 +25,23 @@ const Produto = {
         return resultado.rows;
     },
 
+    // Listar os produtos mais vendidos
+    async listarMaisVendidos() {
+        const resultado = await pool.query(
+            `SELECT
+            produto.*,
+            COALESCE(SUM(item_compra.quantidade), 0) AS total_vendido
+         FROM produto
+         LEFT JOIN item_compra
+            ON produto.id = item_compra.id_produto
+         GROUP BY produto.id
+         ORDER BY total_vendido DESC, produto.id
+         LIMIT 4`
+        );
+
+        return resultado.rows;
+    },
+
     // Buscar produto pelo ID
     async buscarPorId(id) {
         const resultado = await pool.query(

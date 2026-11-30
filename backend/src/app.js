@@ -18,6 +18,7 @@ const caixaRoutes = require('./routes/caixaRoutes');
 const compraRoutes = require('./routes/compraRoutes');
 const logWhatsAppRoutes = require('./routes/logWhatsAppRoutes');
 const logger = require('./middlewares/logger');
+const profissionalRoutes = require('./routes/profissionalRoutes');
 
 const app = express();
 
@@ -38,6 +39,7 @@ app.use('/campanhas-marketing', campanhaMarketingRoutes);
 app.use('/caixas', caixaRoutes);
 app.use('/compras', compraRoutes);
 app.use('/logs-whatsapp', logWhatsAppRoutes);
+app.use('/profissionais', profissionalRoutes);
 
 app.get('/', (req, res) => {
     res.json({

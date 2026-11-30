@@ -60,6 +60,35 @@ const disponibilidadeController = {
         }
     },
 
+
+    // Consultar horários disponíveis em uma data
+    async horariosDisponiveis(req, res) {
+        try {
+            const { id_profissional } = req.params;
+            const { data } = req.query;
+
+            if (!data || !/^\d{4}-\d{2}-\d{2}$/.test(data)) {
+                return res.status(400).json({
+                    mensagem: 'Informe uma data válida no formato AAAA-MM-DD.'
+                });
+            }
+
+            const horarios = await Disponibilidade.horariosDisponiveis(
+                id_profissional,
+                data
+            );
+
+            return res.status(200).json(horarios);
+
+        } catch (erro) {
+            console.error(erro);
+
+            return res.status(500).json({
+                mensagem: 'Erro ao consultar horários disponíveis.'
+            });
+        }
+    },
+
     // Buscar disponibilidade por ID
     async buscar(req, res) {
         try {

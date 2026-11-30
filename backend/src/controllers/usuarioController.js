@@ -1,5 +1,5 @@
 
-const Usuario = require('../models/Usuario');
+const Usuario = require('../models/usuario');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 
@@ -113,8 +113,33 @@ const usuarioController = {
                 mensagem: 'Erro interno ao realizar login.'
             });
         }
-    }
+    },
+    
+    async perfil(req, res) {
+        try {
+            const resultado = await require('../config/database').query(
+                `SELECT id, nome, email, telefone, data_criacao
+                 FROM usuario
+                 WHERE id = $1`,
+                [req.usuario.id]
+            );
 
+            if (resultado.rows.length === 0) {
+                return res.status(404).json({
+                    mensagem: 'Usuário não encontrado.'
+                });
+            }
+
+            return res.status(200).json(resultado.rows[0]);
+
+        } catch (erro) {
+            console.error('Erro ao buscar perfil:', erro);
+
+            return res.status(500).json({
+                mensagem: 'Erro ao carregar perfil.'
+            });
+        }
+    }
 };
 
 
