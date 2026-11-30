@@ -117,6 +117,7 @@ async function requisicaoAutenticada(endpoint, opcoes = {}) {
   return dados;
 }
 
+
 // Buscar dados do usuário conectado
 export async function buscarMeuPerfil() {
   return requisicaoAutenticada('/usuarios/me');
@@ -234,4 +235,15 @@ export async function cancelarAgendamento(id) {
   }
 
   return dados;
+}
+
+// Desativar a conta do usuário conectado
+export async function desativarMinhaConta(senha) {
+  return requisicaoAutenticada('/usuarios/me', {
+    method: 'DELETE',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ senha }),
+  });
 }

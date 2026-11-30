@@ -21,8 +21,9 @@ import {
     listarMeusAgendamentos,
     listarMinhasCompras,
     cadastrarMeuPet,
-     excluirMeuPet,
+    excluirMeuPet,
     cancelarAgendamento,
+    desativarMinhaConta,
 } from '../services/api';
 
 function MinhaConta({ onAbrirAgendamento }) {
@@ -38,6 +39,10 @@ function MinhaConta({ onAbrirAgendamento }) {
     const [erroPet, setErroPet] = useState('');
     const [cancelandoId, setCancelandoId] = useState(null);
     const [mensagemAgendamento, setMensagemAgendamento] = useState('');
+    const [modalExcluirConta, setModalExcluirConta] = useState(false);
+    const [senhaExclusao, setSenhaExclusao] = useState('');
+    const [erroExclusao, setErroExclusao] = useState('');
+    const [excluindoConta, setExcluindoConta] = useState(false);
 
     const [novoPet, setNovoPet] = useState({
         nome: '',
@@ -77,6 +82,30 @@ function MinhaConta({ onAbrirAgendamento }) {
     function sair() {
         localStorage.removeItem('token');
         window.location.href = '/login';
+    }
+
+    async function excluirConta(event) {
+        event.preventDefault();
+        setErroExclusao('');
+
+        if (!senhaExclusao) {
+            setErroExclusao('Informe sua senha.');
+            return;
+        }
+
+        setExcluindoConta(true);
+
+        try {
+            await desativarMinhaConta(senhaExclusao);
+
+            localStorage.removeItem('token');
+            window.location.href = '/login';
+
+        } catch (error) {
+            setErroExclusao(error.message);
+        } finally {
+            setExcluindoConta(false);
+        }
     }
 
     async function salvarPet(event) {
@@ -121,33 +150,33 @@ function MinhaConta({ onAbrirAgendamento }) {
     }
 
     async function excluirPet(id) {
-    const pet = pets.find((item) => item.id === id);
+        const pet = pets.find((item) => item.id === id);
 
-    const confirmar = window.confirm(
-        `Tem certeza de que deseja excluir o pet ${pet?.nome}?`
-    );
-
-    if (!confirmar) return;
-
-    setExcluindoPetId(id);
-    setMensagemPet('');
-
-    try {
-        const resultado = await excluirMeuPet(id);
-
-        setPets((atuais) =>
-            atuais.filter((pet) => pet.id !== id)
+        const confirmar = window.confirm(
+            `Tem certeza de que deseja excluir o pet ${pet?.nome}?`
         );
 
-        setMensagemPet(
-            resultado.mensagem || 'Pet excluído com sucesso!'
-        );
-    } catch (error) {
-        setMensagemPet(error.message);
-    } finally {
-        setExcluindoPetId(null);
+        if (!confirmar) return;
+
+        setExcluindoPetId(id);
+        setMensagemPet('');
+
+        try {
+            const resultado = await excluirMeuPet(id);
+
+            setPets((atuais) =>
+                atuais.filter((pet) => pet.id !== id)
+            );
+
+            setMensagemPet(
+                resultado.mensagem || 'Pet excluído com sucesso!'
+            );
+        } catch (error) {
+            setMensagemPet(error.message);
+        } finally {
+            setExcluindoPetId(null);
+        }
     }
-}
 
     async function cancelar(id) {
         const confirmar = window.confirm(
@@ -362,31 +391,38 @@ function MinhaConta({ onAbrirAgendamento }) {
                                     </div>
 
                                     {pets.length > 0 ? (
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div className="grid sm:grid-cols-2 gap-5">
                                             {pets.map((pet) => (
                                                 <div
                                                     key={pet.id}
-                                                    className="bg-creme border border-bege rounded-2xl p-5"
+                                                    className="bg-creme border border-bege rounded-2xl p-6"
                                                 >
-                                                    {pet.imagem ? (
-                                                        <img
-                                                            src={pet.imagem}
-                                                            alt={pet.nome}
-                                                            className="w-16 h-16 rounded-full object-cover mb-4"
-                                                        />
-                                                    ) : (
-                                                        <div className="w-16 h-16 rounded-full bg-terracota-claro flex items-center justify-center mb-4">
-                                                            <PawPrint className="text-terracota" size={25} />
+                                                    <div className="flex items-start justify-between gap-4">
+                                                        <div>
+                                                            <div className="w-12 h-12 rounded-full bg-terracota-claro flex items-center justify-center mb-3">
+                                                                <PawPrint className="text-terracota" size={24} />
+                                                            </div>
+
+                                                            <h3 className="font-bold text-marrom-escuro">
+                                                                {pet.nome}
+                                                            </h3>
+
+                                                            <p className="text-sm text-marrom-suave mt-1">
+                                                                {pet.raca} · {pet.idade} anos
+                                                            </p>
                                                         </div>
-                                                    )}
 
-                                                    <h3 className="font-bold text-marrom-escuro">
-                                                        {pet.nome}
-                                                    </h3>
-
-                                                    <p className="text-sm text-marrom-suave mt-1">
-                                                        {pet.raca} · {pet.idade} anos
-                                                    </p>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => excluirPet(pet.id)}
+                                                            disabled={excluindoPetId === pet.id}
+                                                            className="text-sm font-semibold text-terracota hover:text-terracota-hover disabled:opacity-50"
+                                                        >
+                                                            {excluindoPetId === pet.id
+                                                                ? 'Excluindo...'
+                                                                : 'Excluir pet'}
+                                                        </button>
+                                                    </div>
                                                 </div>
                                             ))}
                                         </div>
@@ -572,6 +608,12 @@ function MinhaConta({ onAbrirAgendamento }) {
                                         </div>
                                     </form>
                                 )}
+                                {mensagemPet && (
+                                    <p className="text-sm text-marrom-principal mb-4">
+                                        {mensagemPet}
+                                    </p>
+                                )}
+
                                 {pets.length === 0 ? (
                                     <div className="bg-creme border border-bege rounded-2xl p-10 text-center">
                                         <PawPrint size={36} className="text-terracota mx-auto mb-4" />
@@ -583,11 +625,36 @@ function MinhaConta({ onAbrirAgendamento }) {
                                 ) : (
                                     <div className="grid sm:grid-cols-2 gap-5">
                                         {pets.map((pet) => (
-                                            <div key={pet.id} className="bg-creme border border-bege rounded-2xl p-6">
-                                                <h3 className="font-bold">{pet.nome}</h3>
-                                                <p className="text-sm text-marrom-suave">
-                                                    {pet.raca} · {pet.idade} anos
-                                                </p>
+                                            <div
+                                                key={pet.id}
+                                                className="bg-creme border border-bege rounded-2xl p-6"
+                                            >
+                                                <div className="flex items-start justify-between gap-4">
+                                                    <div>
+                                                        <div className="w-12 h-12 rounded-full bg-terracota-claro flex items-center justify-center mb-3">
+                                                            <PawPrint className="text-terracota" size={24} />
+                                                        </div>
+
+                                                        <h3 className="font-bold text-marrom-escuro">
+                                                            {pet.nome}
+                                                        </h3>
+
+                                                        <p className="text-sm text-marrom-suave mt-1">
+                                                            {pet.raca} · {pet.idade} anos
+                                                        </p>
+                                                    </div>
+
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => excluirPet(pet.id)}
+                                                        disabled={excluindoPetId === pet.id}
+                                                        className="text-sm font-semibold text-terracota hover:text-terracota-hover disabled:opacity-50"
+                                                    >
+                                                        {excluindoPetId === pet.id
+                                                            ? 'Excluindo...'
+                                                            : 'Excluir pet'}
+                                                    </button>
+                                                </div>
                                             </div>
                                         ))}
                                     </div>
@@ -667,12 +734,11 @@ function MinhaConta({ onAbrirAgendamento }) {
                                                                 </p>
                                                             </div>
                                                         </div>
-
                                                         <span className={`w-fit px-3 py-1 rounded-full text-xs font-semibold ${agendamento.status === 'Cancelado'
-                                                                ? 'bg-red-100 text-red-700'
-                                                                : agendamento.status === 'Concluído'
-                                                                    ? 'bg-green-100 text-green-700'
-                                                                    : 'bg-terracota-claro text-marrom-principal'
+                                                            ? 'bg-red-100 text-red-700'
+                                                            : agendamento.status === 'Concluído'
+                                                                ? 'bg-green-100 text-green-700'
+                                                                : 'bg-terracota-claro text-marrom-principal'
                                                             }`}>
                                                             {agendamento.status}
                                                         </span>
@@ -810,10 +876,96 @@ function MinhaConta({ onAbrirAgendamento }) {
                             </section>
                         )}
 
+                    
+                    </div>
+                </div>
+
+                {/* Exclusão da conta */}
+               <div className="max-w-7xl mx-auto px-6 pt-16 pb-12">
+                    <div className="bg-creme border border-bege rounded-2xl p-6">
+                        <h2 className="text-lg font-bold text-marrom-principal mb-2">
+                            Zona de perigo
+                        </h2>
+
+                        <p className="text-sm text-marrom-suave mb-5">
+                            Se você não deseja mais utilizar sua conta no Petê,
+                            poderá desativá-la. Seus agendamentos e pedidos
+                            anteriores serão preservados.
+                        </p>
+
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setSenhaExclusao('');
+                                setErroExclusao('');
+                                setModalExcluirConta(true);
+                            }}
+                            className="bg-red-700 hover:bg-red-800 text-white font-semibold px-5 py-3 rounded-xl transition"
+                        >
+                            Excluir minha conta
+                        </button>
                     </div>
                 </div>
             </section>
+
+            {/* Modal de confirmação */}
+            {modalExcluirConta && (
+                <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+                    <div className="bg-creme rounded-2xl p-7 max-w-md w-full shadow-xl">
+                        <h2 className="text-xl font-bold text-marrom-principal mb-3">
+                            Confirmar exclusão da conta
+                        </h2>
+
+                        <p className="text-sm text-marrom-suave mb-5">
+                            Sua conta será desativada e você não poderá mais
+                            entrar nela. Seus pedidos e agendamentos serão
+                            preservados.
+                        </p>
+
+                        <form onSubmit={excluirConta}>
+                            <label className="block text-sm font-semibold mb-2">
+                                Digite sua senha atual
+                            </label>
+
+                            <input
+                                type="password"
+                                value={senhaExclusao}
+                                onChange={(event) => setSenhaExclusao(event.target.value)}
+                                placeholder="Sua senha"
+                                required
+                                className="w-full border border-bege rounded-xl px-4 py-3 outline-none focus:border-terracota mb-3"
+                            />
+
+                            {erroExclusao && (
+                                <p className="text-sm text-red-700 mb-3">
+                                    {erroExclusao}
+                                </p>
+                            )}
+
+                            <div className="flex flex-col sm:flex-row gap-3 mt-5">
+                                <button
+                                    type="button"
+                                    onClick={() => setModalExcluirConta(false)}
+                                    disabled={excluindoConta}
+                                    className="flex-1 border border-bege text-marrom-principal font-semibold px-4 py-3 rounded-xl"
+                                >
+                                    Cancelar
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    disabled={excluindoConta}
+                                    className="flex-1 bg-red-700 hover:bg-red-800 text-white font-semibold px-4 py-3 rounded-xl disabled:opacity-50"
+                                >
+                                    {excluindoConta ? 'Desativando...' : 'Confirmar exclusão'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </main>
+
     );
 }
 
