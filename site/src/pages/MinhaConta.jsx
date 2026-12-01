@@ -149,6 +149,7 @@ function MinhaConta({ onAbrirAgendamento }) {
         }
     }
 
+
     async function excluirPet(id) {
         const pet = pets.find((item) => item.id === id);
 
@@ -162,21 +163,48 @@ function MinhaConta({ onAbrirAgendamento }) {
         setMensagemPet('');
 
         try {
-            const resultado = await excluirMeuPet(id);
+            let resultado;
+
+            try {
+                resultado = await excluirMeuPet(id);
+            } catch (error) {
+                // Se houver agendamentos ativos, solicita confirmação
+                if (error.status !== 409 || !error.dados?.precisaConfirmar) {
+                    throw error;
+                }
+
+                const confirmarAgendamentos = window.confirm(error.message);
+
+                if (!confirmarAgendamentos) return;
+
+                // Confirma o cancelamento e a exclusão
+                resultado = await excluirMeuPet(id, true);
+            }
 
             setPets((atuais) =>
-                atuais.filter((pet) => pet.id !== id)
+                atuais.filter((item) => item.id !== id)
+            );
+
+            setAgendamentos((atuais) =>
+                atuais.map((agendamento) =>
+                    String(agendamento.id_pet) === String(id) &&
+                        ['Pendente', 'Confirmado'].includes(agendamento.status)
+                        ? { ...agendamento, status: 'Cancelado' }
+                        : agendamento
+                )
             );
 
             setMensagemPet(
                 resultado.mensagem || 'Pet excluído com sucesso!'
             );
+
         } catch (error) {
             setMensagemPet(error.message);
         } finally {
             setExcluindoPetId(null);
         }
     }
+
 
     async function cancelar(id) {
         const confirmar = window.confirm(
@@ -399,8 +427,25 @@ function MinhaConta({ onAbrirAgendamento }) {
                                                 >
                                                     <div className="flex items-start justify-between gap-4">
                                                         <div>
-                                                            <div className="w-12 h-12 rounded-full bg-terracota-claro flex items-center justify-center mb-3">
-                                                                <PawPrint className="text-terracota" size={24} />
+                                                            <div className="w-20 h-20 rounded-2xl overflow-hidden bg-terracota-claro flex items-center justify-center mb-3">
+                                                                {pet.imagem && (
+                                                                    <img
+                                                                        src={pet.imagem}
+                                                                        alt={`Foto de ${pet.nome}`}
+                                                                        className="w-full h-full object-cover"
+                                                                        onError={(e) => {
+                                                                            e.currentTarget.style.display = 'none';
+                                                                            e.currentTarget.nextElementSibling.style.display = 'flex';
+                                                                        }}
+                                                                    />
+                                                                )}
+
+                                                                <div
+                                                                    className="w-full h-full items-center justify-center"
+                                                                    style={{ display: pet.imagem ? 'none' : 'flex' }}
+                                                                >
+                                                                    <PawPrint className="text-terracota" size={30} />
+                                                                </div>
                                                             </div>
 
                                                             <h3 className="font-bold text-marrom-escuro">
@@ -876,12 +921,12 @@ function MinhaConta({ onAbrirAgendamento }) {
                             </section>
                         )}
 
-                    
+
                     </div>
                 </div>
 
                 {/* Exclusão da conta */}
-               <div className="max-w-7xl mx-auto px-6 pt-16 pb-12">
+                <div className="max-w-7xl mx-auto px-6 pt-16 pb-12">
                     <div className="bg-creme border border-bege rounded-2xl p-6">
                         <h2 className="text-lg font-bold text-marrom-principal mb-2">
                             Zona de perigo

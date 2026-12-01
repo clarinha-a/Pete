@@ -13,8 +13,15 @@ export async function cadastrarUsuario(dados) {
   const dadosResposta = await resposta.json();
 
   if (!resposta.ok) {
-    throw new Error(dadosResposta.mensagem || 'Erro ao cadastrar usuário.');
-  }
+  const erro = new Error(
+    dados.mensagem || 'Erro ao realizar a solicitação.'
+  );
+
+  erro.status = resposta.status;
+  erro.dados = dados;
+
+  throw erro;
+}
 
   return dadosResposta;
 }
@@ -157,9 +164,13 @@ export async function cadastrarMeuPet(dados) {
 }
 
 // Excluir um pet do usuário conectado
-export async function excluirMeuPet(id) {
+export async function excluirMeuPet(id, confirmarCancelamento = false) {
   return requisicaoAutenticada(`/pets/${id}`, {
     method: 'DELETE',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ confirmarCancelamento }),
   });
 }
 
